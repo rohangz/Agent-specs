@@ -48,8 +48,13 @@ Create (don't overwrite without asking):
   is the one agent with no sensible default: walk the user through the
   stack/architecture rules (or point it at the `architecture` doc) and leave
   clear TODOs for anything unanswered. **Do not invent architecture rules.**
-- **The review agents**, so the repo owns and can edit them:
-  `.claude/agents/refactor.md`, `verifier.md`, `pull-request.md` — copied from
+- **`.claude/verify.sh`** — from `plugin/templates/verify.sh`, `chmod +x`.
+  Fill its steps with the detected `build`/`test` commands and any e2e/device
+  checks the user names; it must exit non-zero on failure and save evidence
+  only under `$CAPTURE_DIR`. Run it once to confirm it works; leave the TODO
+  exit in place for anything unanswered so it can't pass by accident.
+- **The generic agents**, so the repo owns and can edit them:
+  `.claude/agents/refactor.md`, `reviewer.md`, `pull-request.md` — copied from
   the Claude-specs `agents/`. These are boilerplate; they read the config, so
   they usually need no edits. (Alternative: skip the copies and rely on the
   globally-installed agents. Ask which the user prefers; default is to copy so

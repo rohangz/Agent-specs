@@ -8,7 +8,7 @@ skills:
 <!--
   This is the per-repo PLUGIN for the Claude-specs perform-task workflow.
   Copy to `<your-repo>/.claude/agents/engineer.md` and replace the bracketed
-  parts with this project's real rules. The generic refactor/verifier agents
+  parts with this project's real rules. The generic refactor/reviewer agents
   check the engineer's output against the same `architecture` doc you name in
   .claude/perform-task.md, so keep the detailed rules in that doc and keep this
   file a short, repo-specific checklist that points at it.
@@ -23,6 +23,9 @@ architecture doc) and the change's `handoff.md`.
 
 1. Read the change dir (proposal, design, specs, tasks), `handoff.md` if
    present, and the `architecture` doc named in `.claude/perform-task.md`.
+   If you were sent a verify failure, fix its root cause (read the log it
+   points to). If you were sent reviewer findings, fix every row. Fix only
+   those — don't rework anything else.
 2. Work through `tasks.md` in order on the given branch; tick each box when
    done. Build only what the tasks ask for.
 3. Write the tests with the code, not afterwards.
@@ -37,5 +40,6 @@ architecture doc) and the change's `handoff.md`.
    - [ Unit test conventions — framework, mocking, structure. ]
    - [ Integration / e2e / UI test conventions, and when they're required. ]
 6. No debug logs, TODOs, sample data or placeholder logic.
-7. Commit on the branch. Append `## engineer` to `handoff.md`: tasks done,
-   files changed, tests added, anything unfinished.
+7. Commit on the branch. Append `## engineer` (with the round number on a
+   review round) to `handoff.md`: tasks done or findings fixed by row, files
+   changed, tests added, anything unfinished.

@@ -1,6 +1,6 @@
 ---
 name: perform-task
-description: Run a coding task end to end from a spec (a file path, a text description, or an issue ID like PROJ-123 / AB#1234 / #12) — proposal, user approval, then the project's engineer, refactor, verifier and pull-request agents in order. Stack-agnostic; reads project specifics from a per-repo plugin. Use when the user runs /perform-task or asks to perform, build or ship a task from a spec or ticket.
+description: Run a coding task end to end from a spec (a file path, a text description, or an issue ID like PROJ-123 / AB#1234 / #12) — proposal, user approval, then the engineer and refactor agents, the repo's verify script (looping back on failure), and the reviewer agent (looping back until it passes), then pull-request. Stack-agnostic; reads project specifics from a per-repo plugin. Use when the user runs /perform-task or asks to perform, build or ship a task from a spec or ticket.
 argument-hint: <spec file path | task description | issue id> [--draft]
 ---
 
@@ -9,7 +9,8 @@ argument-hint: <spec file path | task description | issue id> [--draft]
 Spec: `$ARGUMENTS`
 
 You are the orchestrator of a fixed pipeline: **propose → engineer → refactor
-→ verify → pull request**. The workflow is generic; everything specific to
+→ verify script → review** (each looping back to the engineer on failure)
+**→ pull request**. The workflow is generic; everything specific to
 this repo (how to build, test, lint, run, name branches, open a PR, and what
 "implement" means for its stack) comes from a **per-repo plugin**, not from
 this skill. Run the steps in order; each starts only when the previous one's
@@ -63,12 +64,17 @@ Claude-specs repo, `plugin/templates/project.md`). It provides:
 | `branch` | branch naming pattern |
 | `pr` | how to open the PR (default: `gh pr create`) |
 | `spec_tool` | `none` (default) or `openspec` |
-| `capture_dir` | where verifier saves screenshots/recordings (outside the repo) |
+| `verify_script` | the repo's verify script (default: `.claude/verify.sh`) |
+| `capture_dir` | scratch change dirs and verify evidence (outside the repo) |
+| `verify_rounds` | max verify-script failures per review round before asking the user (default: `3`) |
+| `review_rounds` | max reviewer rounds before asking the user (default: `3`) |
 
 If `.claude/perform-task.md` is missing, tell the user the repo isn't set up
 for `perform-task` yet and offer to scaffold it from the templates; stop.
 Also confirm the project defines the engineer agent named by `engineer`
-(default `.claude/agents/engineer.md`). If it's missing, stop and say so.
+(default `.claude/agents/engineer.md`) and an executable `verify_script`
+(default `.claude/verify.sh`). If either is missing, stop and say so; offer to
+scaffold the script from `plugin/templates/verify.sh`.
 
 - **Names:** derive a kebab-case `<name>` for the change and a branch from the
   `branch` pattern in the config (substitute `<name>`/`<snake_case>`). Branch
@@ -95,23 +101,67 @@ usage low.
 Show the proposal as at most 10 bullets and ask for approval. **No code until
 the user approves.** On requested changes: update, re-validate, ask again.
 
-## 2. Agents
+## 2. Steps
 
-Run these agents in order, one at a time. The engineer is the project's
-plugin; the rest are the generic Claude-specs agents.
+Run these in order, one at a time. The engineer and the verify script are the
+project's plugin; the rest are the generic agents.
 
-| # | Agent | Gate before the next one |
+| # | Step | Gate before the next one |
 | - | --- | --- |
-| 1 | `<engineer>` (project plugin, default `engineer`) | every box in `tasks.md` ticked |
-| 2 | `refactor` | architecture + test checklist met, `lint` passes |
-| 3 | `verifier` | build, tests and any device/run checks pass; captures saved outside the repo |
-| 4 | `pull-request` | PR raised; link returned |
+| 1 | `<engineer>` agent (project plugin, default `engineer`) | every box in `tasks.md` ticked; every open verify failure / reviewer finding addressed |
+| 2 | `refactor` agent | `lint` passes |
+| 3 | verify script (project plugin, `verify_script`) — **you run it, no agent** | exit code 0 (else verify loop) |
+| 4 | `reviewer` agent | verdict `PASS` (else review loop) |
+| 5 | `pull-request` agent | PR raised; link returned |
 
-Give each agent this prompt, filled in:
+```
+        ┌───────────── verify fails (≤ verify_rounds) ─────────────┐
+        ▼                                                          │
+  engineer → refactor → verify script ──pass──► reviewer ──PASS──► pull-request
+        ▲                                          │
+        └──────── CHANGES_REQUESTED (≤ review_rounds) ┘
+```
+
+**Running the verify script.** From the repo root:
+
+```sh
+mkdir -p "<evidence dir>/captures"
+CHANGE_NAME=<name> CAPTURE_DIR="<evidence dir>/captures" BASE_REF=origin/<default-branch> \
+  <verify_script> > "<evidence dir>/verify-<r>.<v>.log" 2>&1; echo "exit=$?"
+```
+
+(`<r>` = review round, `<v>` = verify attempt.) Don't fix anything yourself.
+Append to `handoff.md`:
+
+```
+## verify (round <r>, attempt <v>)
+Result: PASS | FAIL (exit <code>)   Log: <path>
+<on FAIL: the failing step name and the last ~40 lines of the log>
+```
+
+**Verify loop.** On FAIL, send the work back to the engineer with the
+`Verify feedback` line below, then run refactor and the script again. If
+attempt `verify_rounds` (default 3) in the same review round still fails,
+stop: show the user the failing step and log tail, and ask whether to
+continue, fix the script/environment, or abort. If the failure is the
+environment, not the code (missing SDK, no device, script TODOs left), stop
+and tell the user straight away instead of looping.
+
+**Review loop.** The `reviewer` is read-only and checklist-driven. When its
+verdict is `CHANGES_REQUESTED`, start the next review round from step 1 with
+the `Review feedback` line below (verify attempts restart at 1). If round
+`review_rounds` (default 3) still ends in `CHANGES_REQUESTED`, stop: show the
+user the open findings and ask whether to continue, accept them, or abort.
+Never skip the reviewer or the script, or open the PR on a failure, without
+the user's say-so.
+
+Give each agent this prompt, filled in (only the feedback line that applies):
 
 ```
 Change: <name>   Branch: <branch>   Draft PR: <yes|no>
-Issue: <tracker id, or none>
+Issue: <tracker id, or none>   Review round: <r>   Verify attempt: <v>
+Verify feedback: <none | fix the failure in `## verify (round <r>, attempt <v-1>)` in handoff.md>
+Review feedback: <none | fix every row of `## reviewer (round <r-1>)` in handoff.md>
 Spec: <file path, the task description, or the fetched ticket>
 Project config: .claude/perform-task.md (build/test/lint/run/pr commands,
   branch pattern, architecture doc). Read it first.
@@ -120,15 +170,17 @@ Work in lean mode: follow the lean-mode skill.
 ```
 
 Where `<change dir>` is `openspec/changes/<name>/` under OpenSpec, else
-`<capture_dir>/perform-task/<name>/`.
+`<capture_dir>/perform-task/<name>/`. Verify logs and captures always go to
+`<evidence dir>` = `<capture_dir>/perform-task/<name>/` — **outside the repo**
+in every `spec_tool` mode, even when `<change dir>` is inside it.
 
 If you run an agent's steps yourself (no subagents), stay in lean mode.
 
 **Shared context.** `<change dir>/handoff.md` is the agents' shared log. Each
 appends a `## <agent>` section: what it did, files changed, command results,
 open issues. Read it after each agent; if it reports a failed gate, send the
-work back to the agent that owns the fix (e.g. a failing test from `verifier`
-goes to `refactor`), then continue.
+work back to the engineer (verify failures and reviewer findings both go
+there), then continue.
 
 **No subagents?** If you can't spawn agents, run each agent file's
 instructions yourself as a step, in the same order, with the same gates and
@@ -141,8 +193,9 @@ command missing, run that agent's build/test steps where the toolchain is
 
 ## 3. Report
 
-Reply to the user with the PR link, the verification result, and any captures
-to drag into the PR.
+Reply to the user with the PR link, the final verify result, the number of
+verify attempts and review rounds, and any captures (from
+`<evidence dir>/captures`) to drag into the PR.
 
 ## 4. Archive (after merge, OpenSpec only)
 

@@ -60,7 +60,7 @@ if [ "$MODE" = "--uninstall" ]; then
   for s in perform-task spec-init verify lean-mode; do
     [ -L "$HOME/.claude/skills/$s" ] && rm "$HOME/.claude/skills/$s" && log "removed ~/.claude/skills/$s"
   done
-  for a in refactor verifier pull-request; do
+  for a in refactor verifier reviewer pull-request; do
     [ -L "$HOME/.claude/agents/$a.md" ] && rm "$HOME/.claude/agents/$a.md" && log "removed ~/.claude/agents/$a.md"
   done
   [ -f "$HOME/.codex/AGENTS.md" ] && apply_block "$HOME/.codex/AGENTS.md" ""
@@ -75,7 +75,11 @@ echo "Installing Claude-specs from $REPO"
 if [ -d "$HOME/.claude" ] || command -v claude >/dev/null 2>&1; then
   echo "Claude Code:"
   for s in perform-task spec-init verify lean-mode; do link "$REPO/skills/$s" "$HOME/.claude/skills/$s"; done
-  for a in refactor verifier pull-request; do link "$REPO/agents/$a.md" "$HOME/.claude/agents/$a.md"; done
+  for a in refactor reviewer pull-request; do link "$REPO/agents/$a.md" "$HOME/.claude/agents/$a.md"; done
+  # retired agents: drop their old symlinks
+  for a in verifier; do
+    [ -L "$HOME/.claude/agents/$a.md" ] && rm "$HOME/.claude/agents/$a.md" && log "removed retired ~/.claude/agents/$a.md"
+  done
 fi
 
 # --- Codex: global AGENTS.md -------------------------------------------------
