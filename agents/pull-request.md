@@ -19,7 +19,8 @@ the issue ID (or none), and whether the PR is a draft.
 3. Write, outside the repo (under `capture_dir`):
    - `summary.md`: what changed and why, in a few bullets.
    - `verification.md`: the last `## verify` result from `handoff.md` (steps
-     run, PASS, log path) and the capture files in `<change dir>/captures`.
+     run, PASS, log path) and the capture files in `<capture_dir>/perform-task/<name>/captures` (always
+     outside the repo, whatever the `spec_tool`).
 4. Push the branch, then open the PR with the project's `pr` command. The
    default is:
    ```sh

@@ -125,9 +125,9 @@ project's plugin; the rest are the generic agents.
 **Running the verify script.** From the repo root:
 
 ```sh
-mkdir -p "<change dir>/captures"
-CHANGE_NAME=<name> CAPTURE_DIR="<change dir>/captures" BASE_REF=origin/<default-branch> \
-  <verify_script> > "<change dir>/verify-<r>.<v>.log" 2>&1; echo "exit=$?"
+mkdir -p "<evidence dir>/captures"
+CHANGE_NAME=<name> CAPTURE_DIR="<evidence dir>/captures" BASE_REF=origin/<default-branch> \
+  <verify_script> > "<evidence dir>/verify-<r>.<v>.log" 2>&1; echo "exit=$?"
 ```
 
 (`<r>` = review round, `<v>` = verify attempt.) Don't fix anything yourself.
@@ -170,7 +170,9 @@ Work in lean mode: follow the lean-mode skill.
 ```
 
 Where `<change dir>` is `openspec/changes/<name>/` under OpenSpec, else
-`<capture_dir>/perform-task/<name>/`.
+`<capture_dir>/perform-task/<name>/`. Verify logs and captures always go to
+`<evidence dir>` = `<capture_dir>/perform-task/<name>/` — **outside the repo**
+in every `spec_tool` mode, even when `<change dir>` is inside it.
 
 If you run an agent's steps yourself (no subagents), stay in lean mode.
 
@@ -193,7 +195,7 @@ command missing, run that agent's build/test steps where the toolchain is
 
 Reply to the user with the PR link, the final verify result, the number of
 verify attempts and review rounds, and any captures (from
-`<change dir>/captures`) to drag into the PR.
+`<evidence dir>/captures`) to drag into the PR.
 
 ## 4. Archive (after merge, OpenSpec only)
 
