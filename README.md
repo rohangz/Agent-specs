@@ -3,7 +3,8 @@
 My reusable coding-agent **skills** and **workflows**, kept generic so they work
 across any project and any agent (Claude Code, Codex, Gemini CLI, Cursor, …; see
 _Install globally_). The centrepiece is `perform-task`: a fixed pipeline —
-**propose → engineer → refactor → verify → pull request** — where everything
+**propose → engineer → refactor → verify script → review → pull request** —
+with verify failures and review findings looping back to the engineer — where everything
 stack-specific is supplied by each repo as a small **plugin**. The engineer
 (what "implement" means) is defined per repo; the rest of the pipeline is
 shared.
@@ -17,12 +18,13 @@ skills/
   verify/           runs a project's lint/format + tests and fixes findings
   lean-mode/        low-token working style; perform-task and every agent use it
 agents/
-  refactor.md       reviews & fixes a change before verification  (boilerplate)
-  verifier.md       proves it works (build, tests, run + captures)  (boilerplate)
+  refactor.md       cleans up a change, gets lint/build/tests green (boilerplate)
+  reviewer.md       read-only checklist review; loops back to engineer (boilerplate)
   pull-request.md   raises the PR, links it back to the issue       (boilerplate)
 plugin/
   templates/
     engineer.md     template for a repo's own engineer agent
+    verify.sh       template for a repo's own verify script (build, tests, e2e)
     project.md      template for a repo's perform-task config
 examples/
   android/          worked plugin (Gradle + OpenSpec + GitHub issues), from AndroidAiAutomator
@@ -73,14 +75,18 @@ What a repo ends up owning:
 2. **`.claude/agents/engineer.md`** — the pluggable part: the repo's own
    engineer agent with its stack/architecture rules. Swap the engineer and the
    same pipeline builds a different kind of project.
-3. **`.claude/agents/{refactor,verifier,pull-request}.md`** — boilerplate copied
+3. **`.claude/verify.sh`** — the repo's own verification script: build, unit
+   tests, e2e/device checks, evidence into `$CAPTURE_DIR`. Exit 0 = verified.
+   `perform-task` runs it after `refactor` and loops back to the engineer on
+   failure. Start from `plugin/templates/verify.sh`.
+4. **`.claude/agents/{refactor,reviewer,pull-request}.md`** — boilerplate copied
    in so the repo is self-contained and can edit them; they read the config and
    usually need no changes. (Or rely on the globally-installed copies.)
 
 Then run `/perform-task <spec file | description | issue id> [--draft]`.
 
 Doing it by hand instead of `/spec-init`: copy `plugin/templates/project.md`
-and `plugin/templates/engineer.md` into `.claude/`, copy the three agents from
+and `plugin/templates/engineer.md` into `.claude/`, copy `plugin/templates/verify.sh` to `.claude/verify.sh`, copy the three agents from
 `agents/`, and fill them in. See `examples/android/` for a complete worked
 plugin.
 

@@ -12,9 +12,11 @@ When a task matches a trigger below, open that file and follow it.
 | Verify / fix lint, formatting, static analysis, tests | `{{REPO}}/skills/verify/SKILL.md` |
 | Keep token usage low (terse, lean tool use) | `{{REPO}}/skills/lean-mode/SKILL.md` |
 
-`perform-task` runs **propose → engineer → refactor → verify → pull request**.
+`perform-task` runs **propose → engineer → refactor → verify script → review**
+(each looping back to the engineer on failure) **→ pull request**.
 It reads a per-repo plugin at `./.claude/perform-task.md` (commands, branch, PR,
-issue tracker, architecture doc) and the repo's own `engineer` agent; the other
+issue tracker, architecture doc), the repo's own `engineer` agent and its
+`.claude/verify.sh`; the other
 stage agents are in `{{REPO}}/agents/`. If `./.claude/perform-task.md` is
 missing, follow `spec-init` first. Full docs: `{{REPO}}/README.md`.
 <!-- CLAUDE-SPECS:END -->
