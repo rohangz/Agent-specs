@@ -107,6 +107,15 @@ The spec-driven workflow at the heart of this repo was shaped by
 generalises, and OpenSpec remains a first-class `spec_tool` option here. Thanks
 to the OpenSpec authors.
 
+OpenSpec is a separate project, © Fission AI Inc, under its own
+[MIT licence](https://github.com/Fission-AI/OpenSpec/blob/main/LICENSE). None of
+its code or text is included in this repo.
+
+## Licence
+
+[MIT](LICENSE) © Rohan Mehrotra. You can use, change and share this; keep the
+copyright and licence notice in copies.
+
 ## Notes
 
 - `spec_tool: openspec` uses the OpenSpec CLI (`@fission-ai/openspec`) for the
